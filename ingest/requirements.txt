@@ -1,0 +1,3 @@
+# build_payload.py の依存（index_raw.npz の読取 + Workers AI REST 呼び出し）
+numpy
+requests

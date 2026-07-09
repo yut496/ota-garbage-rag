@@ -1,0 +1,6 @@
+requests
+beautifulsoup4
+sentence-transformers
+numpy
+anthropic
+python-dotenv

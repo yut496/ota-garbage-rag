@@ -1,0 +1,44 @@
+name = "ota-gomi-rag"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# ---- 環境変数（再デプロイなしで調整したい値はここ / secret 不要=完全 Workers AI）----
+[vars]
+# 生成モデル。Neuron 消費が気になれば中型（例 "@cf/qwen/qwen2.5-14b-instruct" 等）に切替。
+GEN_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# 棄却閾値（bge-m3 のコサイン分布に合わせた暫定値。Phase B で goldenset 再校正）。
+SCORE_FLOOR = "0.5"
+# Turnstile 公開サイトキー。既定は Cloudflare のテストキー（常に成功=検証は素通り）。
+# 本番ボット対策時は、ダッシュボードで発行した実サイトキーに差し替える。
+TURNSTILE_SITE_KEY = "0x4AAAAAADxLZmOYbIqF98kq"
+
+# ---- Workers AI（埋め込み bge-m3 + 生成 LLM）----
+[ai]
+binding = "AI"
+
+# ---- レート制限（IP 単位。/api/ask の濫用=Neuron 浪費を防ぐ）----
+# period は 10 または 60 のみ。既定 20 req/min/IP。設定キーは複数形 [[ratelimits]]。
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+# ---- Vectorize（ベクトル検索。index.npz 全件内積の置換）----
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "ota-gomi-raw"
+
+# ---- D1（チャンク本文/メタ=単一の真実の源）----
+[[d1_databases]]
+binding = "DB"
+database_name = "ota-gomi-db"
+# `wrangler d1 create ota-gomi-db` の出力 database_id をここに貼る。
+database_id = "bba68b8e-281d-4107-b57a-3522392069b4"
+
+# ---- 静的チャットUI（同一オリジン配信。CORS 不要）----
+[assets]
+directory = "./public"
+binding = "ASSETS"

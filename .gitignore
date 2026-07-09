@@ -1,0 +1,20 @@
+node_modules/
+.wrangler/
+.dev.vars
+*.log
+.claude/
+__pycache__/
+.venv/
+
+# 生成物（大田区サイトのスクレイプ派生物=再配布回避。schema.sql だけは構造なのでコミット可）
+ingest/vectors.ndjson
+ingest/chunks.sql
+ingest/*.ndjson
+ingest/*.sql
+!ingest/schema.sql
+
+# 索引生成パイプライン（e5/torch）のスクレイプ派生物・出力・venv（=再配布回避・ローカルのみ）
+pipeline/corpus/
+pipeline/data/
+pipeline/.venv/
+pipeline/reports/

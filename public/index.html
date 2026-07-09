@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>【非公式デモ】大田区ごみ出しルール案内</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app__header">
+        <h1>大田区 ごみ出しルール案内 <span class="badge">非公式デモ</span></h1>
+        <p class="app__note">
+          資源とごみの「出し方ルール」を、大田区公式サイトの記載だけを根拠に案内します。
+          収集日・品目の分別判定（何ごみ？）は対象外です。
+        </p>
+      </header>
+
+      <aside class="disclaimer" role="note">
+        <strong>本サイトは大田区の公式サービスではありません。</strong>
+        個人が技術学習・デモを目的に作成した<strong>非営利のプロトタイプ</strong>で、
+        大田区および行政とは一切関係がありません。回答は生成AIによる自動生成で、
+        誤りや最新でない情報を含む場合があります。正確な情報は必ず
+        <a href="https://www.city.ota.tokyo.jp/seikatsu/gomi/" target="_blank" rel="noopener">大田区公式サイト</a>
+        またはごみ減量推進課（03-5744-1628）でご確認ください。
+      </aside>
+
+      <section id="log" class="log" aria-live="polite"></section>
+
+      <div id="ts-widget" class="turnstile"></div>
+
+      <form id="form" class="composer">
+        <textarea
+          id="query"
+          class="composer__input"
+          rows="2"
+          placeholder="例）粗大ごみの申込方法を教えて / プラスチックの出し方は？"
+          maxlength="500"
+          required
+        ></textarea>
+        <button id="send" class="composer__send" type="submit">質問する</button>
+      </form>
+
+      <footer class="app__footer">
+        非公式・非営利のデモです。出典は各回答の末尾に表示されます。
+        判断に迷う場合はごみ減量推進課（03-5744-1628）へ。
+      </footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
