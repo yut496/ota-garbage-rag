@@ -1,12 +1,13 @@
 // 大田区ごみRAG チャットUI。/api/ask を叩き、回答・棄却理由・出典(hits)を表示する。
-// Turnstile が有効な場合はトークンを付与し、1問ごとに更新する。
+// Turnstile のトークンを毎回付与し、1問ごとに更新する。
+// フェイルクローズ: ウィジェットを初期化できない場合はトークン無しで送らず、送信をブロックする。
 const form = document.getElementById("form");
 const input = document.getElementById("query");
 const log = document.getElementById("log");
 const sendBtn = document.getElementById("send");
 
 // ---- Turnstile 状態 ----
-let turnstileEnabled = false;
+let turnstileReady = false; // ウィジェット初期化済み。false の間は送信をブロック
 let turnstileToken = null;
 let turnstileWidgetId = null;
 
@@ -75,7 +76,7 @@ async function ask(query) {
   } finally {
     sendBtn.disabled = false;
     // 次の質問用にトークンを更新（Turnstile トークンは1回使い切り）
-    if (turnstileEnabled && turnstileWidgetId !== null && window.turnstile) {
+    if (turnstileWidgetId !== null && window.turnstile) {
       turnstileToken = null;
       window.turnstile.reset(turnstileWidgetId);
     }
@@ -86,7 +87,8 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q) return;
-  if (turnstileEnabled && !turnstileToken) {
+  // フェイルクローズ: 初期化未完了・トークン未取得のうちは送らない
+  if (!turnstileReady || !turnstileToken) {
     addBubble("bot", "認証（Turnstile）を完了してからもう一度お試しください。").classList.add(
       "bubble--error",
     );
@@ -104,7 +106,7 @@ input.addEventListener("keydown", (e) => {
   }
 });
 
-// ---- Turnstile 初期化（/api/config で有効/サイトキーを取得）----
+// ---- Turnstile 初期化（/api/config でサイトキーを取得）----
 function whenTurnstileReady(cb) {
   if (window.turnstile && typeof window.turnstile.render === "function") return cb();
   const timer = setInterval(() => {
@@ -118,8 +120,7 @@ function whenTurnstileReady(cb) {
 async function initTurnstile() {
   try {
     const cfg = await (await fetch("/api/config")).json();
-    if (!cfg.turnstile || !cfg.siteKey) return; // 無効ならウィジェットを出さない（フェイルオープン）
-    turnstileEnabled = true;
+    if (!cfg.siteKey) throw new Error("siteKey 未設定");
     whenTurnstileReady(() => {
       turnstileWidgetId = window.turnstile.render("#ts-widget", {
         sitekey: cfg.siteKey,
@@ -133,9 +134,14 @@ async function initTurnstile() {
           turnstileToken = null;
         },
       });
+      turnstileReady = true;
     });
   } catch {
-    // config 取得失敗時は Turnstile 無しで動作
+    // フェイルクローズ: 初期化に失敗したら送信を止める（トークン無しで送らない）
+    sendBtn.disabled = true;
+    addBubble("bot", "認証を初期化できませんでした。ページを再読み込みしてお試しください。").classList.add(
+      "bubble--error",
+    );
   }
 }
 

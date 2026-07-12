@@ -18,10 +18,9 @@ export interface Env {
   ASSETS: Fetcher;
   GEN_MODEL: string;   // wrangler.toml [vars]
   SCORE_FLOOR: string; // wrangler.toml [vars]（bge-m3 で再校正する暫定値）
-  // ---- 濫用対策（いずれも未設定ならスキップ＝フェイルオープン）----
-  // RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  RATE_LIMITER: RateLimit;
-  TURNSTILE_SECRET_KEY?: string; // secret。設定時のみ Turnstile 検証を必須化
+  // ---- 濫用対策（未設定・障害時は拒否＝フェイルクローズ）----
+  RATE_LIMITER?: RateLimit;      // バインディング欠如・limit() 障害時は /api/ask が 503
+  TURNSTILE_SECRET_KEY?: string; // secret。未設定なら /api/ask は 503
   TURNSTILE_SITE_KEY?: string;   // 公開サイトキー。/api/config でフロントへ配信
 }
 
@@ -44,6 +43,8 @@ const LOW_SCORE_MSG =
   "区の案内では確認できませんでした。ごみ減量推進課(03-5744-1628)へご確認ください。";
 const RATE_LIMITED_MSG = "アクセスが集中しています。少し時間をおいて再度お試しください。";
 const TURNSTILE_FAILED_MSG = "認証に失敗しました。ページを再読み込みしてお試しください。";
+const MISCONFIGURED_MSG =
+  "サーバの設定が完了していないため受け付けられません。管理者にお問い合わせください。";
 
 type Row = {
   id: string;
@@ -109,15 +110,20 @@ function jsonResponse(obj: unknown, status = 200): Response {
   });
 }
 
-/** Turnstile トークンを Cloudflare の siteverify で検証する（成功なら true）。 */
+/** Turnstile トークンを Cloudflare の siteverify で検証する（成功なら true）。
+ *  siteverify への通信失敗・応答不正も false＝不合格扱い（フェイルクローズ）。 */
 async function verifyTurnstile(secret: string, token: string, ip: string): Promise<boolean> {
-  const form = new URLSearchParams({ secret, response: token, remoteip: ip });
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  const data = (await res.json()) as { success?: boolean };
-  return data.success === true;
+  try {
+    const form = new URLSearchParams({ secret, response: token, remoteip: ip });
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+    });
+    const data = (await res.json()) as { success?: boolean };
+    return data.success === true;
+  } catch {
+    return false;
+  }
 }
 
 /** POST /api/ask 本体（rag.py:424-457 の ask() を移植）。 */
@@ -134,18 +140,24 @@ async function handleAsk(req: Request, env: Env): Promise<Response> {
 
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
 
-  // 0a. レート制限（IP 単位。RATE_LIMITER 未設定ならスキップ）
-  if (env.RATE_LIMITER) {
+  // 0a. レート制限（IP 単位。バインディング欠如・障害時は 503＝フェイルクローズ）
+  if (!env.RATE_LIMITER) {
+    return jsonResponse({ error: "misconfigured", answer: MISCONFIGURED_MSG }, 503);
+  }
+  try {
     const { success } = await env.RATE_LIMITER.limit({ key: ip });
     if (!success) return jsonResponse({ error: "rate_limited", answer: RATE_LIMITED_MSG }, 429);
+  } catch {
+    return jsonResponse({ error: "misconfigured", answer: MISCONFIGURED_MSG }, 503);
   }
 
-  // 0b. Turnstile 検証（TURNSTILE_SECRET_KEY 設定時のみ必須）
-  if (env.TURNSTILE_SECRET_KEY) {
-    const token = String(body?.turnstileToken ?? "");
-    if (!token || !(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip))) {
-      return jsonResponse({ error: "turnstile_failed", answer: TURNSTILE_FAILED_MSG }, 403);
-    }
+  // 0b. Turnstile 検証（secret 未設定は 503＝フェイルクローズ。トークン欠落・検証失敗は 403）
+  if (!env.TURNSTILE_SECRET_KEY) {
+    return jsonResponse({ error: "misconfigured", answer: MISCONFIGURED_MSG }, 503);
+  }
+  const token = String(body?.turnstileToken ?? "");
+  if (!token || !(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip))) {
+    return jsonResponse({ error: "turnstile_failed", answer: TURNSTILE_FAILED_MSG }, 403);
   }
 
   // 1. route: スコープ外は入口で即棄却
@@ -201,11 +213,11 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/api/config") {
-      // フロントへ Turnstile の有効/無効と公開サイトキーを渡す。
+      // フロントへ Turnstile の公開サイトキーを渡す（フェイルクローズのため /api/ask は
+      // 常にトークン必須。siteKey が null ならフロントはウィジェットを初期化できず送信をブロックする）。
       // eval は評価ランナー（pipeline/observe_prod.py）が実行時設定を観測ログの
       // _meta に記録するためのスナップショット（公開して無害な値のみ）。
       return jsonResponse({
-        turnstile: !!env.TURNSTILE_SITE_KEY,
         siteKey: env.TURNSTILE_SITE_KEY ?? null,
         eval: {
           topK: TOP_K,

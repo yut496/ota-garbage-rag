@@ -1,0 +1,7 @@
+# ローカル開発用の変数（`wrangler dev` が読み込み、wrangler.toml の [vars] を上書きする）。
+# コピーして使う: cp .dev.vars.example .dev.vars（.dev.vars は gitignore 済み）
+#
+# Turnstile はフェイルクローズのため、ローカルでもシークレットが必須（未設定だと /api/ask が 503）。
+# 以下は Cloudflare 公式のテストキー（公開情報。ウィジェット常に成功 / siteverify 常に success）。
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

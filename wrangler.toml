@@ -8,8 +8,9 @@ compatibility_date = "2025-09-01"
 GEN_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # 棄却閾値（bge-m3 のコサイン分布に合わせた暫定値。Phase B で goldenset 再校正）。
 SCORE_FLOOR = "0.5"
-# Turnstile 公開サイトキー。既定は Cloudflare のテストキー（常に成功=検証は素通り）。
-# 本番ボット対策時は、ダッシュボードで発行した実サイトキーに差し替える。
+# Turnstile 公開サイトキー（ダッシュボードで発行済みの実キー）。フェイルクローズのため、
+# シークレット（npx wrangler secret put TURNSTILE_SECRET_KEY）が未設定だと /api/ask は常に 503。
+# ローカル開発は .dev.vars（.dev.vars.example 参照）側の設定を読み込む。
 TURNSTILE_SITE_KEY = "0x4AAAAAADxLZmOYbIqF98kq"
 
 # ---- Workers AI（埋め込み bge-m3 + 生成 LLM）----
@@ -18,6 +19,7 @@ binding = "AI"
 
 # ---- レート制限（IP 単位。/api/ask の濫用=Neuron 浪費を防ぐ）----
 # period は 10 または 60 のみ。既定 20 req/min/IP。設定キーは複数形 [[ratelimits]]。
+# フェイルクローズ: このバインディングを外すと /api/ask は全件 503 になる。
 [[ratelimits]]
 name = "RATE_LIMITER"
 namespace_id = "1001"
