@@ -25,7 +25,7 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;   // 公開サイトキー。/api/config でフロントへ配信
 }
 
-const TOP_K = 4;
+const TOP_K = 1;
 const EMB_MODEL = "@cf/baai/bge-m3";
 const GEN_MAX_TOKENS = 600;
 
@@ -177,7 +177,9 @@ async function handleAsk(req: Request, env: Env): Promise<Response> {
   }
 
   // 3. 棄却: 最高スコアが SCORE_FLOOR 未満なら答えない
-  //    棄却時は参照ページを返さない（「確認できませんでした」と言いつつ出典を出す矛盾を避ける）。
+  //    hits はレスポンスに含める（評価時に retrieval を観測するため）。
+  //    「確認できませんでした」と言いつつ出典を出す矛盾の回避は UI 層が担う
+  //    （public/app.js が abstain 時は出典を表示しない）。
   const top = hits.length ? hits[0].score : 0;
   const floor = parseFloat(env.SCORE_FLOOR);
   if (top < floor) {
@@ -186,7 +188,7 @@ async function handleAsk(req: Request, env: Env): Promise<Response> {
       reason: "low_score",
       top_score: top,
       answer: LOW_SCORE_MSG,
-      hits: [],
+      hits,
     });
   }
 
@@ -199,10 +201,18 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/api/config") {
-      // フロントへ Turnstile の有効/無効と公開サイトキーを渡す
+      // フロントへ Turnstile の有効/無効と公開サイトキーを渡す。
+      // eval は評価ランナー（pipeline/observe_prod.py）が実行時設定を観測ログの
+      // _meta に記録するためのスナップショット（公開して無害な値のみ）。
       return jsonResponse({
         turnstile: !!env.TURNSTILE_SITE_KEY,
         siteKey: env.TURNSTILE_SITE_KEY ?? null,
+        eval: {
+          topK: TOP_K,
+          scoreFloor: env.SCORE_FLOOR,
+          genModel: env.GEN_MODEL,
+          embModel: EMB_MODEL,
+        },
       });
     }
     if (url.pathname === "/api/ask") {

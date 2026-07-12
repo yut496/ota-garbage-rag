@@ -63,8 +63,11 @@ async function ask(query) {
       tag.className = "tag";
       tag.textContent = data.reason === "low_score" ? "確信度が低いため棄却" : "対象外のため棄却";
       answer.prepend(tag);
+    } else {
+      // 出典は回答時のみ表示（棄却時も API は hits を返すが、
+      // 「確認できませんでした」と言いつつ出典を出す矛盾を避けるため UI では出さない）
+      renderSources(answer, data.hits);
     }
-    renderSources(answer, data.hits);
   } catch (e) {
     answer.classList.remove("bubble--loading");
     answer.textContent = `通信エラー: ${e}`;
