@@ -16,6 +16,7 @@ TURNSTILE_SITE_KEY = "0x4AAAAAADxLZmOYbIqF98kq"
 # ---- Workers AI（埋め込み bge-m3 + 生成 LLM）----
 [ai]
 binding = "AI"
+remote = true
 
 # ---- レート制限（IP 単位。/api/ask の濫用=Neuron 浪費を防ぐ）----
 # period は 10 または 60 のみ。既定 20 req/min/IP。設定キーは複数形 [[ratelimits]]。
@@ -32,13 +33,14 @@ namespace_id = "1001"
 [[vectorize]]
 binding = "VECTORIZE"
 index_name = "ota-gomi-raw"
+remote = true
 
 # ---- D1（チャンク本文/メタ=単一の真実の源）----
 [[d1_databases]]
 binding = "DB"
 database_name = "ota-gomi-db"
-# `wrangler d1 create ota-gomi-db` の出力 database_id をここに貼る。
 database_id = "bba68b8e-281d-4107-b57a-3522392069b4"
+remote = true
 
 # ---- 静的チャットUI（同一オリジン配信。CORS 不要）----
 [assets]
